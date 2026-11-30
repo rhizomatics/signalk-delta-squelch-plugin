@@ -2,6 +2,18 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
+// Page views: GoatCounter, cookieless, so no consent banner (hq policies/project_standards.md). Only in the
+// GitHub Actions build that publishes the site, so local builds and previews aren't counted.
+const goatcounterHead =
+  process.env.GITHUB_ACTIONS === "true"
+    ? [
+        {
+          tag: /** @type {const} */ ("script"),
+          attrs: { "data-goatcounter": "https://signalk-delta-squelch.goatcounter.com/count", async: true, src: "//gc.zgo.at/count.js" },
+        },
+      ]
+    : [];
+
 // https://astro.build/config
 export default defineConfig({
   site: "https://rhizomatics.github.io",
@@ -12,6 +24,7 @@ export default defineConfig({
       description:
         "Clean up noisy SignalK path deltas by rounding to sensor's real precision and throttling insignificant or unchanging deltas.",
       favicon: "/favicon.png",
+      head: goatcounterHead,
       social: [
         {
           icon: "github",
