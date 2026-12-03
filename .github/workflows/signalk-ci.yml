@@ -9,6 +9,12 @@ on:
 # Nothing by default; the job grants what the upstream workflow needs.
 permissions: {}
 
+# A newer push to a pull request cancels the run it supersedes. Other runs get a group of their own, so
+# they never cancel each other (one release run can call several of these workflows).
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('signalk-ci-pr-{0}', github.event.pull_request.number) || format('signalk-ci-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 jobs:
   test:
     permissions:
@@ -16,6 +22,10 @@ jobs:
     # SignalK's shared plugin CI, pinned to a commit of master, where it is maintained
     uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@db5c8403bacb624a098612d7d35a15a92e5c150b
     with:
+      # The policy's minimum Node major (policies/signalk_versions.md in rhizomatics/hq) and the current LTS, each at
+      # its latest point release. Set here, not left to the default, which grows as the pin moves (Node 26 joined it
+      # in November 2026): every version is one more job on each of the four platforms.
+      node-versions: '["22", "24"]'
       coverage-command: npm run test:coverage
       format-check-command: npm run fmt:check
 
