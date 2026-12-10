@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import starlightLlmsTxt from "starlight-llms-txt";
 
 // Page views: GoatCounter, cookieless, so no consent banner (hq policies/project_standards.md). Only in the
 // GitHub Actions build that publishes the site, so local builds and previews aren't counted.
@@ -39,6 +40,8 @@ export default defineConfig({
       // The single page is generated from ../README.md by scripts/sync-docs.mjs; its sections appear in the
       // right-hand "On this page" table of contents.
       sidebar: [{ label: "Overview", link: "/" }],
+      // llms.txt and llms-full.txt for agents helping users (hq policies/branding.md)
+      plugins: [starlightLlmsTxt()],
     }),
   ],
 });
