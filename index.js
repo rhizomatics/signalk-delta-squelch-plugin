@@ -47,7 +47,8 @@ module.exports = function (app) {
       categoryResolution: {
         type: "object",
         title: "Default rounding resolution per category",
-        description: "Applied to any recognised path without its own override below. Units are each category's native SignalK SI unit.",
+        description:
+          "Applied to any recognised path without its own override below. Units are each category's native SignalK SI unit.",
         properties: {
           temperature: { type: "number", title: "Temperature (K, i.e. 0.01 == 0.01°C step)", default: 0.01 },
           velocity: { type: "number", title: "Velocity (m/s)", default: 0.05 },
@@ -105,22 +106,42 @@ module.exports = function (app) {
             default: 2,
             minimum: 1,
           },
-          maxConfirmationGapSeconds: { type: "number", title: "Max time between confirming samples (seconds)", default: 30, minimum: 1 },
+          maxConfirmationGapSeconds: {
+            type: "number",
+            title: "Max time between confirming samples (seconds)",
+            default: 30,
+            minimum: 1,
+          },
         },
       },
       paths: {
         type: "array",
         title: "Path-specific overrides",
-        description: "Add an entry to override the category default for a specific path, or to handle a path that isn't auto-recognised.",
+        description:
+          "Add an entry to override the category default for a specific path, or to handle a path that isn't auto-recognised.",
         items: {
           type: "object",
           required: ["path"],
           properties: {
-            path: { type: "string", title: "SignalK path", description: 'e.g. "navigation.position" or "propulsion.main.temperature"' },
+            path: {
+              type: "string",
+              title: "SignalK path",
+              description: 'e.g. "navigation.position" or "propulsion.main.temperature"',
+            },
             category: {
               type: "string",
               title: "Category (optional — auto-detected if omitted)",
-              enum: ["position", "temperature", "velocity", "heading", "height", "voltage", "pressure", "humidity", "custom"],
+              enum: [
+                "position",
+                "temperature",
+                "velocity",
+                "heading",
+                "height",
+                "voltage",
+                "pressure",
+                "humidity",
+                "custom",
+              ],
             },
             resolution: { type: "number", title: "Resolution (non-position paths)" },
             latResolution: { type: "number", title: "Latitude resolution (deg, position only)" },

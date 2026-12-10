@@ -178,7 +178,10 @@ describe("SquelchFilter — position rounding", () => {
 
   test("per-path lat/lon resolution overrides take effect", () => {
     const clock = makeClock(0);
-    const filter = new SquelchFilter({ paths: [{ path: "navigation.position", latResolution: 0.001, lonResolution: 0.001 }] }, clock);
+    const filter = new SquelchFilter(
+      { paths: [{ path: "navigation.position", latResolution: 0.001, lonResolution: 0.001 }] },
+      clock,
+    );
     const result = filter.process("vessels.self", "navigation.position", samples[0], true);
     assert.equal(result.value.latitude, 55.773);
     assert.equal(result.value.longitude, -4.858);
@@ -450,7 +453,10 @@ describe("SquelchFilter — state pruning", () => {
     const filter = new SquelchFilter();
     filter.process("vessels.self", "electrical.batteries.house.stateOfCharge", 0.87, true, "bms");
     filter.process("vessels.self", "navigation.position", null, true, "gps");
-    assert.deepEqual(filter.process("vessels.self", "environment.water.temperature", NaN, true, "probe"), { keep: true, value: NaN });
+    assert.deepEqual(filter.process("vessels.self", "environment.water.temperature", NaN, true, "probe"), {
+      keep: true,
+      value: NaN,
+    });
     assert.equal(filter.trackedKeys, 0);
     assert.equal(filter.pathSources.size, 0);
   });

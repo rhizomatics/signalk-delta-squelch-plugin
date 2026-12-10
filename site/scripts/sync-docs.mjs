@@ -14,7 +14,10 @@ let body = readFileSync(resolve(rootDir, "README.md"), "utf8");
 // Starlight renders the title from frontmatter, so drop the README's own `#` heading.
 body = body.replace(/^#\s+.*\n+/, "");
 // Relative links to repo files (LICENSE, BUILD.md, ...) don't exist on the site - point them at GitHub.
-body = body.replace(/\]\((?!https?:|#|mailto:)([^)]+)\)/g, (_, target) => `](${repoUrl}${target.replace(/^\.\//, "")})`);
+body = body.replace(
+  /\]\((?!https?:|#|mailto:)([^)]+)\)/g,
+  (_, target) => `](${repoUrl}${target.replace(/^\.\//, "")})`,
+);
 
 const frontmatter = [
   "---",
