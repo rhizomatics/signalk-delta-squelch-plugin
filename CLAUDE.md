@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for coding agents working in this repository. `AGENTS.md` points here.
 
 ## Commands
 
@@ -14,6 +14,10 @@ npm run fmt               # oxfmt (auto-fix)
 ```
 
 There is no build step. The plugin is loaded by the SignalK server from `index.js`.
+
+`prek` (from `mise.toml`) runs the pre-commit hooks, among them oxlint, oxfmt and codespell. Release steps are in `BUILD.md`.
+The docs site in `site/` is built from `README.md` by `site/scripts/sync-docs.mjs`, so edit the README,
+not `site/src/`.
 
 To exercise it locally, install into a running SignalK server:
 
