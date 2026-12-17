@@ -12,7 +12,7 @@
     "signalk-category-utility",
     "signalk-node-server-plugin"
   ],
-  "homepage": "https://github.com/rhizomatics/signalk-delta-squelch-plugin",
+  "homepage": "https://signalk-delta-squelch.rhizomatics.org.uk/",
   "bugs": {
     "url": "https://github.com/rhizomatics/signalk-delta-squelch-plugin/issues"
   },
