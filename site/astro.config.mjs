@@ -21,8 +21,7 @@ const goatcounterHead =
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://rhizomatics.github.io",
-  base: "/signalk-delta-squelch-plugin",
+  site: "https://signalk-delta-squelch.rhizomatics.org.uk",
   integrations: [
     starlight({
       title: "Delta Squelch for SignalK",
