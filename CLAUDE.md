@@ -65,7 +65,9 @@ happened to report last:
 - `lastAccepted` — the last raw value actually forwarded, plus its timestamp. Movement is always
   checked against this _raw_ value, not the rounded one, with a `1.5×` resolution margin
   (`HYSTERESIS_FACTOR`) — comparing against the rounded value would let a reading sitting on a
-  rounding-grid boundary chatter back and forth every sample.
+  rounding-grid boundary chatter back and forth every sample. A scalar heartbeat with no movement
+  repeats this value and updates only the timestamp, so it can't bypass the margin. Position
+  heartbeats still take the current fix.
 - `pendingSpike` — position-only, tracks a candidate cluster of rejected (spike) readings so a
   _real_ jump (e.g. after a GPS dropout) can still be confirmed and accepted after enough
   consecutive samples agree, rather than freezing the position forever.

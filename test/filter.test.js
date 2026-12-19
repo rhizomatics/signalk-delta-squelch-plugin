@@ -55,6 +55,40 @@ describe("SquelchFilter — scalar categories (e.g. temperature)", () => {
     const result = filter.process("vessels.self", "environment.water.temperature", 288.01, true);
     assert.equal(result.keep, true);
   });
+
+  test("a heartbeat repeats the last value when nothing has moved, even across a rounding boundary", () => {
+    const clock = makeClock(0);
+    const path = "sensors.fridge.battery.strength";
+    const filter = new SquelchFilter({ paths: [{ path, resolution: 0.05 }] }, clock);
+    const first = filter.process("vessels.self", path, 0.53, true);
+    assert.deepEqual(first, { keep: true, value: 0.55 });
+    for (const raw of [0.52, 0.53, 0.515]) {
+      clock.advance(60000);
+      assert.deepEqual(filter.process("vessels.self", path, raw, true), first); // 0.52 and 0.515 round to 0.5
+    }
+  });
+
+  test("a heartbeat doesn't reset the reference, so slow drift is still forwarded", () => {
+    const clock = makeClock(0);
+    const path = "environment.water.temperature";
+    const filter = new SquelchFilter({ paths: [{ path, resolution: 0.1 }] }, clock);
+    filter.process("vessels.self", path, 288.0, true);
+    clock.advance(60000);
+    assert.deepEqual(filter.process("vessels.self", path, 288.1, true), { keep: true, value: 288 });
+    clock.advance(1000);
+    // 0.16 from the last value forwarded on movement, though only 0.06 from the reading at the heartbeat
+    assert.deepEqual(filter.process("vessels.self", path, 288.16, true), { keep: true, value: 288.2 });
+  });
+
+  test("a heartbeat restarts the heartbeat interval", () => {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter({}, clock);
+    filter.process("vessels.self", "environment.water.temperature", 288.0, true);
+    clock.advance(60000);
+    assert.equal(filter.process("vessels.self", "environment.water.temperature", 288.0, true).keep, true);
+    clock.advance(1000);
+    assert.equal(filter.process("vessels.self", "environment.water.temperature", 288.0, true).keep, false);
+  });
 });
 
 describe("SquelchFilter — text/boolean state values", () => {

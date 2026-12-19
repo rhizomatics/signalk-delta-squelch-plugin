@@ -2,6 +2,12 @@
 
 All notable changes to this plugin are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+- Numeric heartbeats repeat the last value sent instead of the current reading, so a steady value near a rounding boundary no longer flips between two rounded values, which could raise and clear SignalK zone notifications (#50)
+  - A published value can stay up to 1.5 rounding steps, plus rounding, from the raw reading until the reading moves further
+  - Position heartbeats are unchanged
+
 ## [0.5.0]
 
 - Paths fed by more than one `$source` automatically get a shorter heartbeat, so a steady preferred source isn't mistaken for a silent one by SignalK's source priorities and the path doesn't flap between sources
