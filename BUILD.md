@@ -20,12 +20,16 @@ version and it goes live when you approve it (`policies/signalk-alignment.md` in
    npm pack --dry-run
    ```
 
-4. Create the GitHub release, with the version's `CHANGELOG.md` section as its notes. Its tag must
-   be `v` + the `package.json` version, or the workflow fails:
+4. Push the version tag. It must be `v` + the `package.json` version, or the workflow fails:
 
    ```bash
-   gh release create v<VERSION> --target main --title v<VERSION> --notes-file <notes.md>
+   git tag v<VERSION>
+   git push origin v<VERSION>
    ```
+
+   The workflow creates the GitHub release, with the version's `CHANGELOG.md` section as its notes, then
+   stages the package on npm. Don't create the GitHub release yourself: published releases are immutable,
+   so the workflow stops before npm and that version can't be released again.
 
 5. Approve the staged version: npmjs.com → package → **Staged Packages**, or
    `npm stage approve <stage-id>` (both need 2FA).
@@ -40,12 +44,13 @@ version and it goes live when you approve it (`policies/signalk-alignment.md` in
 
 ### Pre-releases
 
-The npm dist-tag comes from the release tag: one containing `alpha`, `beta` or `rc` publishes under
-that dist-tag; any other release marked pre-release on GitHub goes to `next`. npm refuses a
+The npm dist-tag comes from the version tag: one containing `alpha`, `beta` or `rc` publishes under
+that dist-tag; any other version with a suffix goes to `next`. npm refuses a
 prerelease version such as `1.4.0-beta.1` without an explicit dist-tag, so use one of the first three:
 
 ```bash
-gh release create v1.4.0-beta.1 --target main --prerelease --title v1.4.0-beta.1 --notes-file <notes.md>
+git tag v1.4.0-beta.1
+git push origin v1.4.0-beta.1
 ```
 
 ### One-off setup
