@@ -2,6 +2,11 @@
 
 All notable changes to this plugin are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.2]
+
+- Battery charge levels are now recognised automatically: paths ending in `.stateOfCharge` or `.battery.strength` are rounded to 0.01 (1%) and squelched like other numeric values (#50)
+  - These paths were passed through untouched before. To change the rounding, set the `battery` category resolution, or add a path override; existing overrides still win
+
 ## [0.5.1]
 
 - Numeric heartbeats repeat the last value sent instead of the current reading, so a steady value near a rounding boundary no longer flips between two rounded values, which could raise and clear SignalK zone notifications (#50)

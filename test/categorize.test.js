@@ -42,7 +42,19 @@ describe("categorize", () => {
     assert.equal(categorize("environment.outside.humidity"), "humidity");
   });
 
+  test("recognises battery charge levels, whatever the battery is called", () => {
+    assert.equal(categorize("electrical.batteries.house.capacity.stateOfCharge"), "battery");
+    assert.equal(categorize("electrical.batteries.speedboat.stateOfCharge"), "battery");
+    assert.equal(categorize("sensors.fridge.battery.strength"), "battery");
+  });
+
+  test("leaves other battery paths in their own category, or none", () => {
+    assert.equal(categorize("sensors.fridge.battery.voltage"), "voltage");
+    assert.equal(categorize("electrical.batteries.house.temperature"), "temperature");
+    assert.equal(categorize("electrical.batteries.house.capacity.remaining"), null);
+  });
+
   test("returns null for unrecognised paths", () => {
-    assert.equal(categorize("electrical.batteries.house.stateOfCharge"), null);
+    assert.equal(categorize("electrical.batteries.house.current"), null);
   });
 });

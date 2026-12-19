@@ -12,7 +12,7 @@ function makeClock(startMs) {
 describe("SquelchFilter — unrecognised paths", () => {
   test("passes values through unchanged", () => {
     const filter = new SquelchFilter();
-    const result = filter.process("vessels.self", "electrical.batteries.house.stateOfCharge", 12.68765, true);
+    const result = filter.process("vessels.self", "electrical.batteries.house.current", 12.68765, true);
     assert.deepEqual(result, { keep: true, value: 12.68765 });
   });
 });
@@ -88,6 +88,25 @@ describe("SquelchFilter — scalar categories (e.g. temperature)", () => {
     assert.equal(filter.process("vessels.self", "environment.water.temperature", 288.0, true).keep, true);
     clock.advance(1000);
     assert.equal(filter.process("vessels.self", "environment.water.temperature", 288.0, true).keep, false);
+  });
+});
+
+describe("SquelchFilter — battery charge level", () => {
+  const PATH = "electrical.batteries.house.capacity.stateOfCharge";
+
+  test("rounds to 1% by default and squelches smaller changes", () => {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter({}, clock);
+    assert.deepEqual(filter.process("vessels.self", PATH, 0.8734, true), { keep: true, value: 0.87 });
+    clock.advance(1000);
+    assert.equal(filter.process("vessels.self", PATH, 0.868, true).keep, false);
+    clock.advance(1000);
+    assert.deepEqual(filter.process("vessels.self", PATH, 0.858, true), { keep: true, value: 0.86 });
+  });
+
+  test("a path override still wins over the default", () => {
+    const filter = new SquelchFilter({ paths: [{ path: PATH, resolution: 0.05 }] });
+    assert.deepEqual(filter.process("vessels.self", PATH, 0.8734, true), { keep: true, value: 0.85 });
   });
 });
 
@@ -485,7 +504,7 @@ describe("SquelchFilter — state pruning", () => {
 
   test("does not track state for paths it leaves untouched", () => {
     const filter = new SquelchFilter();
-    filter.process("vessels.self", "electrical.batteries.house.stateOfCharge", 0.87, true, "bms");
+    filter.process("vessels.self", "electrical.batteries.house.current", 0.87, true, "bms");
     filter.process("vessels.self", "navigation.position", null, true, "gps");
     assert.deepEqual(filter.process("vessels.self", "environment.water.temperature", NaN, true, "probe"), {
       keep: true,

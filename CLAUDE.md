@@ -103,10 +103,11 @@ travelling fast isn't a "spike" just because it isn't the vessel we're on.
 
 ### `lib/categorize.js`
 
-Keyword-based path → category mapping (`temperature`, `velocity`, `heading`, `height`) plus the
-literal `navigation.position` check for `position`. Deliberately simple regexes over SignalK's path
-vocabulary; a path outside these five categories needs an explicit `paths` config entry with its own
-`category`/`resolution` to be handled at all.
+Keyword-based path → category mapping (`battery`, `temperature`, `velocity`, `heading`, `height`,
+`voltage`, `pressure`, `humidity`) plus the literal `navigation.position` check for `position`. `battery`
+goes first and matches only the end of a path, so a battery's name can't put its charge level in another
+category. Deliberately simple regexes over SignalK's path vocabulary; a path outside these categories
+needs an explicit `paths` config entry with its own `category`/`resolution` to be handled at all.
 
 ### `lib/geo.js`
 

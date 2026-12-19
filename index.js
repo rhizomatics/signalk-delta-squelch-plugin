@@ -57,6 +57,7 @@ module.exports = function (app) {
           voltage: { type: "number", title: "Voltage (V)", default: 0.1 },
           pressure: { type: "number", title: "Pressure (Pa, 100 == 1 mbar)", default: 100 },
           humidity: { type: "number", title: "Humidity (ratio 0-1, 0.001 == 0.1%)", default: 0.001 },
+          battery: { type: "number", title: "Battery charge level (ratio 0-1, 0.01 == 1%)", default: 0.01 },
         },
       },
       positionResolution: {
@@ -140,6 +141,7 @@ module.exports = function (app) {
                 "voltage",
                 "pressure",
                 "humidity",
+                "battery",
                 "custom",
               ],
             },
