@@ -68,9 +68,14 @@ boundary won't flip back and forth every sample.
 | `voltage`     | any path containing "voltage"                                | 0.1 V                        |
 | `pressure`    | any path containing "pressure"                               | 100 Pa (1 mbar)              |
 | `humidity`    | any path containing "humidity"                               | 0.001 (0.1%)                 |
+| `battery`     | any path ending in `.stateOfCharge` or `.battery.strength`   | 0.01 (1%)                    |
 
 Any path that doesn't match one of these is passed through untouched unless
 you add an explicit override.
+
+A small sensor's battery level can vary by more than 1% between readings. If
+that keeps switching low-battery alerts on and off, add a path override with a
+coarser resolution, such as `0.05`.
 
 For older GPS antenna, without modern L5 and SBAS for high resolution, `0.00001` may be more appropriate, the default setting covers modern systems that have <1m resolution.
 
@@ -162,7 +167,7 @@ All of the above is configurable from the plugin's config screen:
   consecutive identical text/boolean readings are forwarded before
   squelching kicks in, overridable per path.
 - **Default rounding resolution per category** — temperature, velocity,
-  heading, height, voltage, pressure, humidity (native SignalK SI units), and
+  heading, height, voltage, pressure, humidity, battery (native SignalK SI units), and
   position (lat/lon in degrees, settable independently).
 - **Position outlier settings** — enable/disable, max vessel speed (knots),
   safety margin multiplier, minimum spike distance (2m default — jumps below
