@@ -44,7 +44,9 @@ or forwards it to anyone. For each value on a recognised path, it:
    paths — once the same value has been seen for a configurable
    number of consecutive readings in a row (10 by default).
 4. Forwards a **heartbeat** at a configurable interval even with no
-   change, so nothing downstream mistakes a quiet source for a dead one.
+   change, so nothing downstream mistakes a quiet source for a dead one. For
+   numeric values this repeats the last value sent, so a heartbeat never looks
+   like a change.
 5. Optionally **rejects GNSS position spikes** — the classic anchor-watch
    false-alarm cause, where a single bad fix implies the boat teleported —
    while always letting through small jumps that are just ordinary GNSS
