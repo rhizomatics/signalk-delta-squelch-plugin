@@ -1,31 +1,6 @@
-# CLAUDE.md
+# Architecture
 
-Guidance for coding agents working in this repository. `AGENTS.md` points here.
-
-## Commands
-
-```bash
-npm install               # install dependencies (oxlint/oxfmt only — zero runtime deps)
-npm test                  # run the test suite (node:test)
-npm run test:coverage     # same, plus coverage report (90% line/functions, 85% branches)
-npm run lint              # oxlint
-npm run fmt:check         # oxfmt --check
-npm run fmt               # oxfmt (auto-fix)
-```
-
-There is no build step. The plugin is loaded by the SignalK server from `index.js`.
-
-`prek` (from `mise.toml`) runs the pre-commit hooks, among them oxlint, oxfmt and codespell. Release steps are in `BUILD.md`.
-The docs site in `site/` is built from `README.md` by `site/scripts/sync-docs.mjs`, so edit the README,
-not `site/src/`.
-
-To exercise it locally, install into a running SignalK server:
-
-```bash
-cd ~/.signalk/node_modules && ln -s /path/to/signalk-delta-squelch-plugin @rhizomatics/signalk-delta-squelch-plugin
-```
-
-## Architecture
+How the plugin works, and why it's built this way.
 
 CommonJS SignalK plugin (factory function exporting `{id, name, description, schema, start, stop}`).
 All the actual logic is pure and lives in `lib/`, tested directly without touching `app.*`; `index.js`
@@ -43,7 +18,7 @@ index.js
       next(delta) is only called if something survives
 ```
 
-### Why `registerDeltaInputHandler` and not a subscription-level throttle
+## Why `registerDeltaInputHandler` and not a subscription-level throttle
 
 A per-subscription throttle (e.g. a websocket client's `minPeriod` policy) only reduces traffic to
 that one subscriber — the noisy deltas are still generated, still processed by every other plugin,
@@ -52,7 +27,7 @@ model and every consumer (other plugins, REST/websocket clients, loggers), so fi
 only way to reduce the actual CPU/eMMC/power cost rather than just hiding it from one client. See
 the [SignalK server-api docs](https://demo.signalk.org/documentation/develop/plugins/server_plugin_api.html).
 
-### `lib/filter.js` — `SquelchFilter`
+## `lib/filter.js` — `SquelchFilter`
 
 The stateful core. One instance per plugin `start()`, holding four maps keyed by
 `` `${context}:${path}:${source}` `` (`source` being the delta update's `$source`) — this plugin runs
@@ -101,7 +76,7 @@ squelched.
 Position outlier rejection (`_isSpike`) is only invoked when `isSelf` is true — an AIS contact
 travelling fast isn't a "spike" just because it isn't the vessel we're on.
 
-### `lib/categorize.js`
+## `lib/categorize.js`
 
 Keyword-based path → category mapping (`battery`, `temperature`, `velocity`, `heading`, `height`,
 `voltage`, `pressure`, `humidity`) plus the literal `navigation.position` check for `position`. `battery`
@@ -109,16 +84,9 @@ goes first and matches only the end of a path, so a battery's name can't put its
 category. Deliberately simple regexes over SignalK's path vocabulary; a path outside these categories
 needs an explicit `paths` config entry with its own `category`/`resolution` to be handled at all.
 
-### `lib/geo.js`
+## `lib/geo.js`
 
 `haversineMeters`, `knotsToMs`, and `roundTo`. `roundTo` runs the snapped value through
 `toPrecision(12)` before returning — a plain `Math.round(v / r) * r` leaves binary float noise
 behind (e.g. `288.09999999999997` instead of `288.1`), which would defeat the point of rounding to a
 "sensible" value in the first place.
-
-## Testing
-
-All three `lib/` modules are pure and tested directly via `node:test`, injecting a controllable
-clock (`{ now: () => t }`) into `SquelchFilter` rather than relying on real time — this is what lets
-`test/filter.test.js` assert on hysteresis and heartbeat timing deterministically. The position
-rounding test uses the exact at-anchor GPS sample sequence that motivated this plugin.
