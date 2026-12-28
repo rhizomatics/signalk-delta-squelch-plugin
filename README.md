@@ -185,7 +185,7 @@ Install from the SignalK admin UI **Apps & Plugins** **Store**, or:
 cd ~/.signalk && npm install @rhizomatics/signalk-delta-squelch-plugin
 ```
 
-Then enable it under **Apps & Plugins** → **Configuration*** → **Delta Squelch**.
+Then enable it under **Apps & Plugins** → **Configuration** → **Delta Squelch**.
 
 ## License
 
