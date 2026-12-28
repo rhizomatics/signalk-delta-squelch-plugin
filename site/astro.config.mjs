@@ -40,7 +40,7 @@ export default defineConfig({
       // right-hand "On this page" table of contents.
       sidebar: [{ label: "Overview", link: "/" }],
       // llms.txt and llms-full.txt for agents helping users (hq policies/branding.md)
-      plugins: [starlightLlmsTxt()],
+      plugins: [starlightLlmsTxt({ minify: { whitespace: false } })],
     }),
   ],
 });
