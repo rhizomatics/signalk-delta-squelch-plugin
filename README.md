@@ -46,7 +46,8 @@ or forwards it to anyone. For each value on a recognised path, it:
 4. Forwards a **heartbeat** at a configurable interval even with no
    change, so nothing downstream mistakes a quiet source for a dead one. For
    numeric values this repeats the last value sent, so a heartbeat never looks
-   like a change.
+   like a change. A sensor reporting that it has no data (`null`) is always
+   passed on, and so is its first reading afterwards.
 5. Optionally **rejects GNSS position spikes** — the classic anchor-watch
    false-alarm cause, where a single bad fix implies the boat teleported —
    while always letting through small jumps that are just ordinary GNSS
@@ -54,7 +55,9 @@ or forwards it to anyone. For each value on a recognised path, it:
 
 Everything is gated on the _raw_ value with a hysteresis margin (1.5× the
 rounding step), not the rounded value — a reading sitting right on a rounding
-boundary won't flip back and forth every sample.
+boundary won't flip back and forth every sample. Headings, courses, bearings,
+and wind directions and angles are compared the short way round, so 359° and 1°
+are 2° apart.
 
 ### Categories and defaults
 
@@ -97,9 +100,10 @@ category to auto-detect since there are no units or rounding step involved.
 
 A single position implying a speed above your configured maximum (with a
 safety margin) is treated as a GNSS glitch and dropped — the boat stays at its
-last good fix. If several readings in a row _agree_ on the new location
-within a short window, it's accepted as real movement (e.g. after a GNSS
-dropout), not a one-off spike.
+last good fix. If several fixes in a row (2 by default) _agree_ on the new
+location within a short window, it's accepted as real movement (e.g. after a
+GNSS dropout), not a one-off spike. Receivers often report each fix in several
+NMEA sentences or PGNs; those count as one fix, so a bad one can't confirm itself.
 
 A jump smaller than **minimum spike distance** (2m by default) is never
 rejected, no matter how fast it implies the boat moved. At that scale it's
@@ -155,6 +159,12 @@ entries. State for anything not seen for 10 of its heartbeat intervals is
 dropped, so memory tracks the targets currently in range rather than every
 target seen since the server started. The hourly debug summary reports how
 many path/source keys are being tracked.
+
+### Altitude
+
+Some receivers include an altitude in `navigation.position`. It's passed on
+unrounded whenever the position is, but a change of altitude alone doesn't count
+as movement.
 
 ## Configuration
 

@@ -2,6 +2,16 @@
 
 All notable changes to this plugin are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+- A reading that comes back after a sensor had no data is now sent at once. If it was about the same as before the gap, it was held back until the next heartbeat, so a depth, position or autopilot state could show as missing for up to a minute after the sensor had recovered
+- Improved handling of GNSS position spikes
+  - One bad fix no longer confirms itself when the receiver reports it in several NMEA sentences or PGNs (e.g. RMC, GGA and GLL): the next fix has to agree. A real jump, such as after a GNSS dropout, is accepted at that next fix, usually a second later, where these receivers had it accepted within the same fix
+  - A bad fix is now rejected however long the boat has been still. Protection used to fade between heartbeats, so that after 59 seconds at anchor a jump of over 1 km was accepted, and the next good fix rejected instead
+- A steady heading close to north, or wind angle close to dead astern, is now squelched like any other. Jitter from 359° to 1°, or 179° to -179°, was taken for a full turn and always sent
+- A position's altitude is no longer removed. It's passed on unrounded when the position is sent; a change of altitude alone doesn't send one
+- With a coarse custom resolution, a heading just short of north is rounded to 0, not to a full turn
+
 ## [0.5.2]
 
 - Battery charge levels are now recognised automatically: paths ending in `.stateOfCharge` or `.battery.strength` are rounded to 0.01 (1%) and squelched like other numeric values (#50)

@@ -10,9 +10,9 @@ is a thin wire-up between the SignalK plugin API and that logic.
 index.js
   → app.registerDeltaInputHandler(...)   — runs before the server applies/broadcasts any delta
     → for each update.values[] entry:
-      → lib/filter.js: SquelchFilter#process(context, path, value, isSelf, source)
+      → lib/filter.js: SquelchFilter#process(context, path, value, isSelf, source, sentence)
         → lib/categorize.js: categorize(path)   — auto-detect category, or use a path override
-        → lib/geo.js: haversineMeters / roundTo / knotsToMs
+        → lib/geo.js: haversineMeters / angleDifference / roundTo / roundAngleTo / knotsToMs
       → returns { keep, value } — drop the value, or replace it with its rounded form
     → updates/deltas left with no values (and no meta) are dropped entirely;
       next(delta) is only called if something survives
@@ -29,7 +29,7 @@ the [SignalK server-api docs](https://demo.signalk.org/documentation/develop/plu
 
 ## `lib/filter.js` — `SquelchFilter`
 
-The stateful core. One instance per plugin `start()`, holding four maps keyed by
+The stateful core. One instance per plugin `start()`, holding five maps keyed by
 `` `${context}:${path}:${source}` `` (`source` being the delta update's `$source`) — this plugin runs
 upstream of the server's own source-priority resolution, so a path fed by more than one device is
 seen here as each source's raw, independently-noisy stream, interleaved. Keying state per-source
@@ -42,14 +42,18 @@ happened to report last:
   (`HYSTERESIS_FACTOR`) — comparing against the rounded value would let a reading sitting on a
   rounding-grid boundary chatter back and forth every sample. A scalar heartbeat with no movement
   repeats this value and updates only the timestamp, so it can't bypass the margin. Position
-  heartbeats still take the current fix.
+  heartbeats still take the current fix. A value that's passed untouched, usually `null` for "no
+  data", marks the entry `replaced`: consumers no longer have the value it holds, so the next reading
+  is forwarded even if it hasn't moved. The entry itself stays, as a fix after a gap is still
+  spike-checked against it.
+- `lastFix` — own position only, the last fix that passed the spike check, forwarded or not.
 - `pendingSpike` — position-only, tracks a candidate cluster of rejected (spike) readings so a
   _real_ jump (e.g. after a GPS dropout) can still be confirmed and accepted after enough
-  consecutive samples agree, rather than freezing the position forever.
+  consecutive fixes agree, rather than freezing the position forever.
 - `unchangingCount` — text/boolean-only, counts consecutive identical readings so far.
 - `lastSeen` — when each key was last processed and its prune TTL (`PRUNE_AFTER_HEARTBEATS` × its
   effective heartbeat). `prune()` runs lazily from `process()` at most once per default heartbeat
-  and drops a stale key from all four maps, so AIS targets that have left range don't accumulate.
+  and drops a stale key from all five maps, so AIS targets that have left range don't accumulate.
 
 Separately, `pathSources` maps `` `${context}:${path}` `` → source → last-seen time. When a path has
 more than one live source, `_heartbeatMs(path, true)` substitutes `multiSourceHeartbeatSeconds`
@@ -74,7 +78,19 @@ paths. A path that only ever emits on a real change never reaches the threshold 
 squelched.
 
 Position outlier rejection (`_isSpike`) is only invoked when `isSelf` is true — an AIS contact
-travelling fast isn't a "spike" just because it isn't the vessel we're on.
+travelling fast isn't a "spike" just because it isn't the vessel we're on. Two points about it:
+
+- **It checks the jump twice**: from the last fix forwarded, and from the last good one received
+  (`lastFix`). The first alone fades while the boat is still, since its fixes are squelched and the time
+  since the last one forwarded grows to a heartbeat, long enough for a jump of 1 km to look slow. The
+  second allows for at least a second's travel, so it adds rejections only for jumps no boat could make,
+  never for ordinary scatter or for fixes that arrive bunched up.
+- **A jump is confirmed by later fixes, not by the same one again.** Receivers report each fix in several
+  sentences or PGNs, and SignalK makes each a `navigation.position` with the same `$source`. A reading
+  counts as a later fix once its kind of sentence (`source.sentence` or `source.pgn`) has come round
+  again, or a second has passed. Time alone can't tell them apart: at 4800 baud the sentences of one fix
+  are spread over longer than the 100 ms between fixes at 10 Hz. Readings less than 50 ms apart never
+  confirm each other, which also covers sources that don't name the sentence.
 
 ## `lib/categorize.js`
 
@@ -84,9 +100,14 @@ goes first and matches only the end of a path, so a battery's name can't put its
 category. Deliberately simple regexes over SignalK's path vocabulary; a path outside these categories
 needs an explicit `paths` config entry with its own `category`/`resolution` to be handled at all.
 
+`isWrappingAngle` says which paths are directions that wrap (0 to 2π, or -π to π), and so are compared
+and rounded as such. It lists path names, as the `heading` category also catches angles that don't wrap
+(`steering.rudderAngle`) and values that aren't angles (`navigation.courseGreatCircle.nextPoint.distance`).
+
 ## `lib/geo.js`
 
-`haversineMeters`, `knotsToMs`, and `roundTo`. `roundTo` runs the snapped value through
+`haversineMeters`, `knotsToMs`, `roundTo`, and `angleDifference` and `roundAngleTo` for directions that
+wrap. `roundTo` runs the snapped value through
 `toPrecision(12)` before returning — a plain `Math.round(v / r) * r` leaves binary float noise
 behind (e.g. `288.09999999999997` instead of `288.1`), which would defeat the point of rounding to a
 "sensible" value in the first place.
