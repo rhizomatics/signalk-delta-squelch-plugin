@@ -350,6 +350,185 @@ describe("SquelchFilter — position outlier (anchor-watch GNSS spike) rejection
   });
 });
 
+describe("SquelchFilter — a reading coming back after no data", () => {
+  // SignalK's NMEA parsers send null while a sensor has no data, e.g. a depth sounder that's lost the bottom.
+  function afterGap(path, value, config) {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter(config, clock);
+    return [value, value, null, null, value, value].map((v) => {
+      clock.advance(1000);
+      return filter.process("vessels.self", path, v, true, "nmea.1").keep;
+    });
+  }
+
+  test("forwards a depth at once, even if it's the same as before", () => {
+    assert.deepEqual(afterGap("environment.depth.belowTransducer", 4.2), [true, false, true, true, true, false]);
+  });
+
+  test("forwards a position at once, even if it's the same as before", () => {
+    const anchored = { latitude: 55.772581, longitude: -4.857908 };
+    assert.deepEqual(afterGap("navigation.position", anchored), [true, false, true, true, true, false]);
+  });
+
+  test("forwards text at once, even if it's the same as before", () => {
+    const config = { unchangingCountThreshold: 1 };
+    assert.deepEqual(afterGap("steering.autopilot.state", "auto", config), [true, false, true, true, true, false]);
+  });
+
+  test("still rejects a bad fix that follows the gap", () => {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter({}, clock);
+    const anchored = { latitude: 55.772581, longitude: -4.857908 };
+    const results = [anchored, null, { latitude: 55.7826, longitude: -4.857908 }, anchored].map((v) => {
+      clock.advance(1000);
+      return filter.process("vessels.self", "navigation.position", v, true, "gps").keep;
+    });
+    assert.deepEqual(results, [true, true, false, true]);
+  });
+});
+
+describe("SquelchFilter — bad fixes and real jumps, as receivers send them", () => {
+  const anchored = { latitude: 55.772581, longitude: -4.857908 };
+  const away = { latitude: 55.7826, longitude: -4.857908 }; // ~1.1km
+
+  // Each fix is [ms since the last reading, position, sentence]; returns what happened to each.
+  function run(fixes, config) {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter(config, clock);
+    return fixes.map(([ms, position, sentence]) => {
+      clock.advance(ms);
+      const { keep, reason } = filter.process("vessels.self", "navigation.position", position, true, "gps", sentence);
+      return keep ? "sent" : (reason ?? "squelched");
+    });
+  }
+  const sentences = (position, gap) => [
+    [1000 - 2 * gap, position, "RMC"],
+    [gap, position, "GGA"],
+    [gap, position, "GLL"],
+  ];
+
+  test("one bad fix doesn't confirm itself by arriving in several sentences", () => {
+    for (const gap of [2, 160]) {
+      const results = run([...sentences(anchored, gap), ...sentences(away, gap), ...sentences(anchored, gap)]);
+      assert.deepEqual(results.slice(3), ["spike", "spike", "spike", "squelched", "squelched", "squelched"]);
+    }
+  });
+
+  test("a source that doesn't say which sentence it's sending can't confirm a jump within 50ms", () => {
+    assert.deepEqual(
+      run([
+        [0, anchored],
+        [1000, away],
+        [2, away],
+        [998, away],
+      ]),
+      ["sent", "spike", "spike", "sent"],
+    );
+  });
+
+  test("a real jump is accepted at the start of the next fix, at 1Hz and 10Hz", () => {
+    const at1Hz = run([...sentences(anchored, 160), ...sentences(away, 160), ...sentences(away, 160)]);
+    assert.deepEqual(at1Hz.slice(3, 7), ["spike", "spike", "spike", "sent"]);
+    assert.deepEqual(
+      run([
+        [0, anchored, 129025],
+        [100, away, 129025],
+        [30, away, 129029],
+        [70, away, 129025],
+      ]),
+      ["sent", "spike", "spike", "sent"],
+    );
+  });
+
+  test("a real jump is accepted at the next fix, even if it comes in another kind of sentence", () => {
+    assert.deepEqual(
+      run([
+        [0, anchored, "RMC"],
+        [1000, away, "RMC"],
+        [1000, away, "GGA"],
+      ]),
+      ["sent", "spike", "sent"],
+    );
+  });
+
+  test("a bad fix is rejected after the boat has been still for nearly a heartbeat", () => {
+    const still = Array.from({ length: 59 }, () => [1000, anchored]);
+    const results = run([...still, [1000, away], [1000, anchored]]);
+    assert.deepEqual(results.slice(-2), ["spike", "sent"]); // the good fix is the heartbeat
+  });
+
+  test("scatter either side of a squelched position isn't a spike", () => {
+    // 3m between fixes 100ms apart, but each only 1.5m from the last position forwarded
+    const offset = (metres) => ({ ...anchored, latitude: anchored.latitude + metres / 111195 });
+    const config = { positionResolution: { latitude: 0.00001, longitude: 0.00001 } };
+    assert.deepEqual(
+      run(
+        [
+          [0, anchored],
+          [100, offset(-1.5)],
+          [100, offset(1.5)],
+        ],
+        config,
+      ),
+      ["sent", "squelched", "squelched"],
+    );
+  });
+
+  test("keeps the altitude", () => {
+    const filter = new SquelchFilter();
+    const fix = { latitude: 55.7725812, longitude: -4.8579082, altitude: 12.34 };
+    const { value } = filter.process("vessels.self", "navigation.position", fix, true);
+    assert.deepEqual(value, { latitude: 55.772581, longitude: -4.857908, altitude: 12.34 });
+  });
+});
+
+describe("SquelchFilter — directions that wrap", () => {
+  const DEG = Math.PI / 180;
+  function run(path, values, config) {
+    const clock = makeClock(0);
+    const filter = new SquelchFilter(config, clock);
+    return values.map((v) => {
+      clock.advance(1000);
+      return filter.process("vessels.self", path, v, true).keep;
+    });
+  }
+
+  test("squelches a steady heading jittering across north, and forwards a real turn", () => {
+    const degrees = [359.8, 0.3, 359.7, 0.1, 2.5];
+    assert.deepEqual(
+      run(
+        "navigation.headingMagnetic",
+        degrees.map((d) => d * DEG),
+      ),
+      [true, false, false, false, true],
+    );
+  });
+
+  test("squelches an apparent wind jittering across dead astern, and forwards a real shift", () => {
+    const degrees = [179.8, -179.7, 179.9, -177];
+    assert.deepEqual(
+      run(
+        "environment.wind.angleApparent",
+        degrees.map((d) => d * DEG),
+      ),
+      [true, false, false, true],
+    );
+  });
+
+  test("doesn't treat a distance in a course path as an angle", () => {
+    const distances = [10, 10 + 2 * Math.PI];
+    assert.deepEqual(run("navigation.courseGreatCircle.nextPoint.distance", distances), [true, true]);
+  });
+
+  test("rounds a heading just short of north to 0 rather than a full turn", () => {
+    const filter = new SquelchFilter({ categoryResolution: { heading: 5 * DEG } });
+    assert.deepEqual(filter.process("vessels.self", "navigation.headingTrue", 358 * DEG, true), {
+      keep: true,
+      value: 0,
+    });
+  });
+});
+
 describe("SquelchFilter — per-source state isolation", () => {
   // This plugin runs upstream of the SignalK server's own source-priority
   // resolution, so a path fed by more than one source is seen here as each

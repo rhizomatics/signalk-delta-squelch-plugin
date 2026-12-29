@@ -2,7 +2,7 @@
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { categorize } = require("../lib/categorize");
+const { categorize, isWrappingAngle } = require("../lib/categorize");
 
 describe("categorize", () => {
   test("recognises navigation.position as position", () => {
@@ -56,5 +56,35 @@ describe("categorize", () => {
 
   test("returns null for unrecognised paths", () => {
     assert.equal(categorize("electrical.batteries.house.current"), null);
+  });
+});
+
+describe("isWrappingAngle", () => {
+  test("is true for directions that wrap", () => {
+    for (const path of [
+      "navigation.headingTrue",
+      "navigation.courseOverGroundMagnetic",
+      "navigation.course.calcValues.bearingTrue",
+      "navigation.courseRhumbline.bearingTrackMagnetic",
+      "environment.wind.directionTrue",
+      "environment.wind.angleApparent",
+      "environment.wind.angleTrueWater",
+      "steering.autopilot.target.windAngleApparent",
+    ]) {
+      assert.equal(isWrappingAngle(path), true, path);
+    }
+  });
+
+  test("is false for angles that don't wrap, and for paths that only sound like angles", () => {
+    for (const path of [
+      "steering.rudderAngle",
+      "navigation.magneticVariation",
+      "navigation.attitude.roll",
+      "environment.wind.directionChangeAlarm",
+      "navigation.courseGreatCircle.nextPoint.distance",
+      "navigation.course.calcValues.crossTrackError",
+    ]) {
+      assert.equal(isWrappingAngle(path), false, path);
+    }
   });
 });

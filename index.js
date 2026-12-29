@@ -103,7 +103,8 @@ module.exports = function (app) {
             type: "integer",
             title: "Consecutive confirming samples before accepting a jump",
             description:
-              "How many readings in a row must agree on the new position before it's trusted as real movement rather than a one-off spike.",
+              "How many fixes in a row must agree on the new position before it's trusted as real movement rather than a one-off spike. " +
+              "A fix the receiver reports in several NMEA sentences counts once.",
             default: 2,
             minimum: 1,
           },
@@ -198,9 +199,10 @@ module.exports = function (app) {
 
       delta.updates = delta.updates.filter((update) => {
         const source = update.$source || update.source?.label || "unknown";
+        const sentence = update.source?.sentence ?? update.source?.pgn;
         if (update.values && update.values.length > 0) {
           update.values = update.values.filter((pv) => {
-            const result = filter.process(delta.context, pv.path, pv.value, isSelf, source);
+            const result = filter.process(delta.context, pv.path, pv.value, isSelf, source, sentence);
             if (!result.keep) {
               if (result.reason === "spike") {
                 const { from, to, source: spikeSource, distanceM, impliedSpeedMs, elapsedS } = result.spike;
