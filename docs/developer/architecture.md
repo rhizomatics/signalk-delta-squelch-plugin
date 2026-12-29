@@ -111,3 +111,9 @@ wrap. `roundTo` runs the snapped value through
 `toPrecision(12)` before returning — a plain `Math.round(v / r) * r` leaves binary float noise
 behind (e.g. `288.09999999999997` instead of `288.1`), which would defeat the point of rounding to a
 "sensible" value in the first place.
+
+## Tests
+
+`test/properties.test.js` checks the README's promises over generated sequences of readings, with
+[fast-check](https://fast-check.dev). Its `fc.assert` returns a promise: always `await` it, or the test
+passes whatever happens. The other tests are ordinary examples.
