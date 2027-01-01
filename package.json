@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "fast-check": "^5.0.1",
-    "oxfmt": "^0.82.0",
+    "oxfmt": "^0.84.0",
     "oxlint": "^1.87.0",
     "oxlint-tsgolint": "^7.0.2003"
   },
